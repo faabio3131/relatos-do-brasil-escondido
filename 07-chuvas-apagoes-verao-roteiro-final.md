@@ -33,13 +33,13 @@ Nos últimos anos, temporais de verão com rajadas fortes de vento derrubaram á
 
 Muita gente acha que o aparelho queima no instante em que a energia falta. Na verdade, na maior parte das vezes, o golpe fatal acontece no retorno. Quando a rede religa após uma falha ou curto, a tensão pode voltar instável — mais alta do que o normal, ou piscando várias vezes em poucos segundos. Para motores como o compressor da geladeira e placas eletrônicas sensíveis de TV e computador, esse liga-e-desliga rápido é um veneno.
 
-**5. O erro número 1: deixar tudo na tomada esperando voltar**
+**5. O erro número 1: deixar tudo na tomada antes do temporal**
 
-Quando a luz acaba no meio de uma tempestade, a primeira ação segura não é ficar olhando pela janela: é puxar da tomada os aparelhos mais caros e sensíveis antes que a energia retorne. Televisão, computador, videogame, roteador, micro-ondas e a própria geladeira. Só volte a ligar cerca de cinco a dez minutos depois que a luz voltar firme e sem piscar. Esse hábito gratuito evita a maioria das queimas de verão.
+A primeira ação segura precisa acontecer antes de a tempestade chegar em cima da sua casa: assim que ouvir trovões ao longe ou receber alerta de temporal forte, puxe da tomada os aparelhos mais caros e sensíveis — televisão, computador, videogame, roteador e micro-ondas. Atenção: se os raios já estiverem caindo por perto, não mexa em tomadas nem em fios, mesmo com a luz apagada, porque uma descarga pode viajar pela fiação. Depois que a tempestade passar e a energia voltar firme e sem piscar, espere cinco a dez minutos antes de religar.
 
 **6. O detalhe esquecido do cabo da internet e da antena**
 
-Tem gente que tira a televisão da tomada elétrica, mas esquece o cabo coaxial da antena externa ou o cabo metálico da internet chegando no roteador. Um surto elétrico vindo de um raio próximo entra tanto pela rede elétrica quanto por cabos externos de antena e telefone — e atravessa a placa da TV do mesmo jeito. Em tempestade muito forte com raios próximos, desconectar o cabo da antena externa também protege o aparelho.
+Tem gente que tira a televisão da tomada elétrica antes da chuva, mas esquece o cabo coaxial da antena externa ou o cabo metálico da internet chegando no roteador. Um surto elétrico vindo de um raio próximo entra tanto pela rede elétrica quanto por cabos externos de antena e telefone — e atravessa a placa da TV do mesmo jeito. Desconectar o cabo da antena externa antes de o temporal começar também protege o aparelho — nunca durante os raios.
 
 **7. Disjuntor desligado protege contra raio?**
 
@@ -99,7 +99,7 @@ Outro ponto que pega muita gente de surpresa na mesma norma da ANEEL: é proibid
 
 **21. Como montar o pedido sem perder o direito**
 
-Para não ter o pedido negado por erro bobo: anote a data e o horário aproximado em que a luz caiu ou piscou; guarde o protocolo de reclamação da falta de luz se tiver ligado; informe o número da unidade consumidora que vem na fatura; e não conserte o aparelho antes da vistoria ou autorização da distribuidora, a menos que o prazo dela tenha vencido.
+Para não ter o pedido negado por erro bobo: anote a data e o horário aproximado em que a luz caiu ou piscou; guarde o protocolo de reclamação da falta de luz se tiver ligado; informe o número da unidade consumidora que vem na fatura; e, sempre que possível, aguarde a vistoria da distribuidora. Se você precisar consertar um item essencial com urgência antes da vistoria, a ANEEL permite fazer o reparo por sua conta e risco, mas guarde a nota fiscal, o laudo técnico e as peças danificadas para apresentar no pedido.
 
 **22. O que fazer se a distribuidora negar**
 
@@ -107,7 +107,7 @@ Se a empresa negar o pedido sem justificativa técnica clara — por exemplo, se
 
 **23. O checklist de 60 segundos antes da tempestade**
 
-Antes do próximo temporal de verão, guarde o passo a passo de um minuto: começou a relampejar forte ou a luz piscou, puxe TV, computador, roteador e geladeira da tomada; evite banho de chuveiro elétrico durante os raios; se a luz cair, mantenha a geladeira fechada; quando a energia voltar, espere cinco a dez minutos firme antes de religar; e considere instalar DPS no quadro com um eletricista.
+Antes do próximo temporal de verão, guarde o passo a passo de um minuto: ao primeiro sinal de tempestade se aproximando, antes de os raios chegarem perto, desconecte TV, computador, roteador e antena externa; com a tempestade já em cima, não toque em fios nem tome banho de chuveiro elétrico; se a luz cair, mantenha a geladeira fechada; depois que o temporal passar e a energia voltar firme, espere cinco a dez minutos antes de religar; e considere instalar DPS no quadro com um eletricista.
 
 **24. Já perdeu algum aparelho em temporal?**
 
@@ -125,8 +125,8 @@ Agora me conta nos comentários: você já teve algum aparelho queimado depois d
 | 2 | O país campeão de raios | Watercolor map of Brazil illuminated by dramatic storm clouds and glowing white-gold lightning bolts striking across multiple regions |
 | 3 | Temporada de apagões | Brazilian suburban street during a summer rainstorm with bending trees, swaying power lines, and dark house windows |
 | 4 | O mito de quando queima | Close-up cutaway of an electric wire pulsing with a bright orange surge wave rushing into a wall outlet the instant power returns |
-| 5 | Erro 1: deixar na tomada | Character calmly unplugging a TV, router, and refrigerator cord from wall sockets while rain pours outside the window |
-| 6 | Cabo de antena e internet | Back panel of a TV and Wi-Fi router showing a coaxial antenna cable and internet line being safely unplugged during a storm |
+| 5 | Erro 1: deixar na tomada | Character calmly unplugging a TV, router, and refrigerator cord from wall sockets while rain clouds approach outside the window |
+| 6 | Cabo de antena e internet | Back panel of a TV and Wi-Fi router showing a coaxial antenna cable and internet line being safely unplugged before a storm |
 | 7 | Disjuntor protege contra raio? | Open residential breaker box on a wall with character switching off the main breaker while a subtle lightning bolt appears outside |
 | 8 | Régua comum vs DPS | Split comparison: cheap flimsy plastic power strip on the left vs sturdy certified surge protector (DPS) mounted cleanly on the right |
 | 9 | Estabilizador antigo | Dusty old beige boxy voltage stabilizer set aside next to a clean modern certified surge-protected power strip |
@@ -143,7 +143,7 @@ Agora me conta nos comentários: você já teve algum aparelho queimado depois d
 | 20 | Proibido desconto por idade | Older well-kept refrigerator standing proudly on a scale balancing equally with a full repair/replacement check |
 | 21 | Como montar o pedido | Neat desk with an electricity bill showing consumer unit number, outage timestamp note, and protocol receipt |
 | 22 | Se a distribuidora negar | Character confidently sending a formal appeal dossier from a laptop toward consumer protection and regulatory offices |
-| 23 | Checklist de 60 segundos | Four-panel clean storyboard: unplug cords, skip storm shower, keep fridge closed, wait 5-10 min after power returns |
+| 23 | Checklist de 60 segundos | Four-panel clean storyboard: unplug cords before storm, skip storm shower, keep fridge closed, wait 5-10 min after power returns |
 | 24 | Já perdeu algum aparelho? | Calm sunlit morning after the storm, character waving from a bright dry porch with safe electronics running smoothly inside |
 
 ---
@@ -151,7 +151,7 @@ Agora me conta nos comentários: você já teve algum aparelho queimado depois d
 ## Capítulos sugeridos (YouTube)
 - `00:00` O segundo exato em que tudo queima
 - `00:50` Por que o Brasil lidera em raios e apagões de verão
-- `02:10` O erro número 1: deixar tudo na tomada
+- `02:10` O erro número 1: deixar tudo na tomada antes do temporal
 - `03:55` Disjuntor, régua comum e DPS: o que protege de verdade
 - `05:25` Apagão e geladeira: o truque da moeda no gelo
 - `07:05` Segurança no escuro e fio caído na rua
