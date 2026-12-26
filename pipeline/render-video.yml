@@ -1,0 +1,90 @@
+name: Renderizar Vídeo Longo (FFmpeg + Edge TTS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      roteiro_md:
+        description: "Caminho do roteiro .md no repositório"
+        required: true
+        default: "05-calor-brasil-roteiro-final.md"
+        type: string
+      episodio_id:
+        description: "ID do episódio (nome dos arquivos de saída)"
+        required: true
+        default: "05-calor-brasil"
+        type: string
+      imagens_dir:
+        description: "Pasta com seg_01.png ... seg_NN.png"
+        required: true
+        default: "pipeline/producao/05-calor-brasil/imagens"
+        type: string
+      voz_tts:
+        description: "Voz de narração pt-BR (Edge TTS)"
+        required: true
+        default: "pt-BR-AntonioNeural"
+        type: choice
+        options:
+          - pt-BR-AntonioNeural
+          - pt-BR-FranciscaNeural
+          - pt-BR-FabioNeural
+          - pt-BR-HumbertoNeural
+      allow_placeholders:
+        description: "Usar placeholders creme se faltarem imagens (apenas teste)"
+        required: false
+        default: false
+        type: boolean
+      limite_cenas:
+        description: "Limitar nº de cenas (0 = vídeo completo; ex.: 3 para teste rápido)"
+        required: false
+        default: "0"
+        type: string
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar FFmpeg e Edge TTS
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install --quiet edge-tts
+          ffmpeg -version | head -n 1
+
+      - name: Renderizar vídeo 1080p + legendas + capítulos
+        run: |
+          EXTRA_FLAGS=""
+          if [ "${{ inputs.allow_placeholders }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --allow-placeholders"
+          fi
+          if [ "${{ inputs.limite_cenas }}" != "0" ] && [ -n "${{ inputs.limite_cenas }}" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --limite-cenas ${{ inputs.limite_cenas }}"
+          fi
+
+          mkdir -p "pipeline/producao/${{ inputs.episodio_id }}/output"
+          python3 pipeline/montar_video.py \
+            --roteiro "${{ inputs.roteiro_md }}" \
+            --imagens "${{ inputs.imagens_dir }}" \
+            --saida "pipeline/producao/${{ inputs.episodio_id }}/output" \
+            --episodio "${{ inputs.episodio_id }}" \
+            --voz "${{ inputs.voz_tts }}" \
+            $EXTRA_FLAGS
+
+      - name: Publicar artefatos (MP4 + SRT + Capítulos)
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ inputs.episodio_id }}
+          path: |
+            pipeline/producao/${{ inputs.episodio_id }}/output/${{ inputs.episodio_id }}-1080p.mp4
+            pipeline/producao/${{ inputs.episodio_id }}/output/${{ inputs.episodio_id }}.srt
+            pipeline/producao/${{ inputs.episodio_id }}/output/${{ inputs.episodio_id }}-capitulos.txt
+          retention-days: 7
