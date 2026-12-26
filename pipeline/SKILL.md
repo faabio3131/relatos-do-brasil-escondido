@@ -1,140 +1,109 @@
-## name: relatos-producao-viral-aquarela
-description: Produz pacotes completos de vídeos longos (9–13 min, 16:9) e Shorts linkados (1m–2m15s, 9:16) para o canal Relatos do Brasil Escondido usando ilustrações editoriais unificadas em aquarela, narração pt-BR, legendas .srt e montagem determinística via FFmpeg sem API paga de vídeo.
+---
+name: relatos-producao-viral-aquarela
+description: Padrão oficial (SOP) de produção do canal Relatos do Brasil Escondido — cobre roteiro, 24–31 ilustrações unificadas em aquarela 16:9, renderização 1080p na nuvem (FFmpeg + Edge TTS), cortes verticais 9:16 com legendas (Shorts/Reels/TikTok), SEO/Thumbnails A/B e checklist de qualidade antes da publicação.
+---
 
-# Skill: Produção Editorial Viral — Relatos do Brasil Escondido
+# SOP Oficial de Produção — Relatos do Brasil Escondido
 
-Use esta skill sempre que for criar, revisar, preparar assets ou renderizar um episódio do repositório `faabio3131/relatos-do-brasil-escondido`.
+Este documento é a **fonte única de verdade** para qualquer agente (Gemini, Muse, Codex) ou pessoa operando no repositório `faabio3131/relatos-do-brasil-escondido`.
 
-## 1. Princípios invioláveis
+---
 
-* **Zero API paga de vídeo por segundo** (não usar geradores de vídeo por segundo como Muse Video 2 ou similares para renderizar vídeos longos). Todo movimento é gerado via código (**FFmpeg Ken Burns**).
+## 1. Princípios Invioláveis
+1. **Zero API paga de vídeo por segundo:** nunca usar geradores de vídeo por segundo (Muse Video 2 ou similares). Todo movimento é determinístico via código (**FFmpeg Ken Burns**) no GitHub Actions (custo de renderização R$ 0).
+2. **Identidade visual 100% unificada por episódio:** nunca misturar estilos, personagens diferentes ou fotos de banco de imagem no mesmo vídeo. Todas as cenas de um episódio usam o mesmo **Prompt Visual Mestre** e a cena `seg_01` como referência visual.
+3. **Zero texto borrado em imagem:** 100% das ilustrações (`seg_01..seg_NN`) e bases de capa (`thumb_A`, `thumb_B`) devem sair **sem texto, sem números e sem marcas d'água**. Títulos e legendas são aplicados por código (FFmpeg) ou editor com fonte limpa.
+4. **Fatos reais e segurança verificada:** citar apenas dados e fontes verificáveis (INMET, OMS, ONS, ANEEL, INPE, Fiocruz, Sabesp, SGB). Revisar sempre orientações de saúde/segurança (ex.: nunca orientar mexer em tomadas durante tempestade de raios).
+5. **Governança Git:** nunca fazer push direto na `main`. Toda entrega entra por branch dedicada (`feat/...` ou `fix/...`) + Pull Request revisado. Arquivos pesados (`.mp4`, `.mp3`, `.wav`) e `.env` permanecem bloqueados no `.gitignore`.
+6. **Aprovação humana obrigatória:** nenhuma publicação no YouTube ou redes sociais acontece sem aprovação explícita do Fábio.
 
-* **Identidade visual 100% unificada:** nunca misturar fotos de banco de imagem com ilustrações de IA no mesmo vídeo. Todas as cenas de um episódio usam o mesmo **Prompt Visual Mestre** abaixo.
+---
 
-* **Conteúdo original e verificável:** citar apenas números, datas e fontes reais (INMET, OMS, ONS, ANEEL, INPE, Fiocruz, Sabesp, SGB). Nunca inventar estatísticas. Sempre marcar uso de conteúdo sintético/IA conforme política do YouTube.
+## 2. Estrutura Oficial de Pastas e Arquivos
 
-* **Aprovação humana antes de publicar:** nunca publicar automaticamente sem confirmação explícita do Fábio.
+Cada episódio segue exatamente este contrato de nomes (ex.: `episodio_id = 05-calor-brasil`):
 
-## 2. Contrato de arquivos por episódio
-
-Entrada: `*-roteiro-final.md` (na raiz ou em `roteiros/`).
-Saída por episódio em `pipeline/producao/<episodio_id>/`:
-
-* `cenas.json` — lista estruturada de cenas extraída do roteiro (texto da narração, prompt visual completo, tipo de movimento Ken Burns, duração alvo).
-
-* `imagens/seg_01.png` ... `imagens/seg_NN.png` — imagens 16:9 (`1920x1080` ou proporção exata 16:9) geradas com o Prompt Visual Mestre.
-
-* `audio/narracao.mp3` — narração limpa em pt-BR (tom documental, grave e acolhedor; sem pausas mortas longas).
-
-* `legendas/episodio.srt` — legendas sincronizadas.
-
-* `seo.md` — 2 títulos (< 62 caracteres), descrição com capítulos e fontes reais, comentário fixado com pergunta binária e 2 conceitos de thumbnail (Teste A/B).
-
-* `short-roteiro.md` — roteiro do Short de funil (1m30–2m) na cadeia **"Problema → Solução → Só que..."** linkado ao vídeo longo.
-
-* `output/<episodio_id>-longo-1080p.mp4` — vídeo final renderizado (ignorado no `.gitignore`).
-
-## 3. Padrão de roteiro (Fórmulas travadas)
-
-### 3.1 Vídeo longo (9 a 13 minutos, 24 a 31 segmentos)
-
-1. **Título:** máximo **62 caracteres** (nunca cortar no celular). Padrão: `[Dor/Extremo + Número]? [Erro oculto ou contraste]`.
-
-2. **Segmento 1 — Gancho (0–25s):**
-
-   * Zero saudação ("olá pessoal", "bem-vindos").
-
-   * Abrir direto na dor real ou no extremo brasileiro.
-
-   * Apontar o erro comum + abrir 1 loop de retenção genuíno que **só é entregue no final** (nunca entregar a resposta do loop no segmento 2 ou 3).
-
-3. **Miolo (Segmentos 2 a N-3):**
-
-   * Alternar **solução prática de custo zero/baixo** + **fatos/recordes reais do Brasil** com fontes nomeadas.
-
-   * Frases curtas, ritmo conversacional, uma ideia central por segmento (\~20–26 segundos de fala por segmento).
-
-4. **Fechamento (Últimos 2 segmentos):**
-
-   * Fechar o loop aberto no Segmento 1 com um resumo acionável (checklist de 24h ou 5 passos).
-
-   * Terminar com **pergunta direta para comentários** + convite breve de inscrição.
-
-### 3.2 Short linkado (60s a 135s, formato 9:16)
-
-1. **0–5s:** gancho visual + frase cômica/absurda de impacto imediato.
-
-2. **Escada "Só que...":** encadear 4 a 6 passos no formato **Problema → Solução real → "Só que..." (novo problema)** usando analogias populares brasileiras.
-
-3. **Final:** virada bem-humorada + pergunta binária de comentário + menção ao vídeo longo linkado no rodapé.
-
-4. **YouTube Studio:** ativar **dublagem automática** e vincular o vídeo longo correspondente no campo *Vídeo relacionado*.
-
-## 4. Prompt Visual Mestre (Aquarela Editorial Unificada)
-
-Prefixo obrigatório em **100% dos prompts de imagem** do episódio:
-
-```
-Warm editorial watercolor and fine black ink illustration on textured cream paper, clean minimalist Brazilian everyday character wearing a light tank top and flip-flops, cohesive soft warm palette (ochre, terracotta, pale sky blue, charcoal ink), gentle hand-drawn shadows, 16:9 widescreen composition, clean composition, text-free, no labels, no watermarks
-
+```text
+<NN>-<tema>-roteiro-final.md                    # Roteiro oficial na raiz (## Narração completa + Tabela de Produção)
+pipeline/
+  SKILL.md                                      # Este SOP oficial
+  montar_video.py                               # Renderizador 16:9 (1080p + .srt + capítulos)
+  cortar_shorts.py                              # Gerador de cortes 9:16 (1080x1920 + legendas queimadas)
+  producao/
+    <episodio_id>/
+      imagens/
+        seg_01.jpg ... seg_NN.jpg               # 16:9 (ou .png), 2 dígitos, sem texto
+      capas/
+        thumb_A.jpg                             # Arte-base Thumbnail A (16:9, sem texto, espaço negativo p/ título)
+        thumb_B.jpg                             # Arte-base Thumbnail B (16:9, sem texto, contraste A/B)
+      seo.md                                    # Títulos A/B (<62 chars), descrição c/ capítulos e fontes, tags, comentário fixado
+      output/                                   # Gerado apenas no Actions (ignorado no .gitignore)
+      shorts/                                   # Gerado apenas no Actions (ignorado no .gitignore)
+.github/workflows/
+  render-video.yml                              # Workflow nuvem — Vídeo Longo 16:9
+  render-shorts.yml                             # Workflow nuvem — Cortes Verticais 9:16
 ```
 
-**Regras visuais:**
+---
 
-* **Zero texto embutido na imagem** (qualquer rótulo curto de 2–4 palavras é aplicado via FFmpeg/editor em fonte limpa para nunca gerar letras borradas).
+## 3. Linha de Produção Padronizada (6 Etapas)
 
-* **1 imagem única por segmento** (nunca repetir a mesma imagem em segmentos diferentes).
+### Etapa 1 — Roteiro Longo (9 a 13 min | 24 a 31 segmentos)
+- **Título principal e alternativo (A/B):** máximo **62 caracteres** (não corta no celular). Padrão: `[Dor/Extremo + Número]? [Erro oculto ou contraste]`.
+- **Segmento 1 — Gancho (0–25s):** zero saudação; abre na dor imediata + erro comum + 1 loop de retenção fechado apenas no final.
+- **Miolo (Segmentos 2 a N-3):** alternar solução prática de custo zero/baixo + recordes/fatos reais do Brasil com fonte nomeada. Formato obrigatório no Markdown para o parser do Python:
+  - Seção `## Narração completa`
+  - Blocos `**1. Título do segmento**` seguidos do texto falado.
+- **Fechamento (Últimos 2 segmentos):** entrega do loop (checklist acionável) + pergunta direta para comentários + convite curto de inscrição.
+- **Tabela de Produção:** 1 linha por segmento com descrição da cena em inglês para complementar o Prompt Visual Mestre.
 
-* **Thumbnails (Teste A/B):** sempre criar 2 opções contrastantes (ex.: *Dor/Erro* vs. *Número/Choque*), máximo de **3 a 4 palavras grandes** na capa.
+### Etapa 2 — Ilustrações em Aquarela 16:9 (Muse / Gerador de Imagem)
+- **Prompt Visual Mestre obrigatório (prefixo em 100% das cenas):**
+  ```text
+  Warm editorial watercolor and fine black ink illustration on textured cream paper, clean minimalist Brazilian everyday character wearing a light tank top and flip-flops, cohesive soft warm palette (ochre, terracotta, pale sky blue, charcoal ink), gentle hand-drawn shadows, 16:9 widescreen composition, clean composition, text-free, no labels, no watermarks
+  ```
+- **Trava de consistência:** usar `seg_01` como referência visual de personagem, paleta e traço para `seg_02` até `seg_NN`.
+- **Entrega:** branch `feat/imagens-<episodio_id>` + PR com conferência de que todos os `seg_01`..`seg_NN` + `thumb_A` + `thumb_B` existem e não há texto embutido.
 
-## 5. Especificação determinística de renderização (FFmpeg)
+### Etapa 3 — Renderização do Vídeo Longo 16:9 (GitHub Actions)
+- Rodar **Actions → Renderizar Vídeo Longo (FFmpeg + Edge TTS) → Run workflow** na `main`:
+  - `voz_tts`: `pt-BR-AntonioNeural` (padrão aprovado do canal, velocidade `+4%`).
+  - `allow_placeholders`: `false` (desmarcado para produção).
+  - `limite_cenas`: `0` (episódio completo).
+- **Saída automática em Artifacts (`video-<episodio_id>`):**
+  - `<episodio_id>-1080p.mp4` (`1920×1080`, 30fps, `libx264 CRF 19`, Ken Burns alternado `1.00↔1.07`, áudio `-14 LUFS`)
+  - `<episodio_id>.srt` (legendas sincronizadas)
+  - `<episodio_id>-capitulos.txt` (timestamps exatos para descrição do YouTube)
 
-Para cada cena `i` com duração `D` segundos (calculada automaticamente a partir da duração do áudio do segmento `i` para sincronia exata):
+### Etapa 4 — Cortes Verticais 9:16 (Shorts, Reels, TikTok)
+- Rodar **Actions → Gerar Cortes Verticais 9:16 (Shorts / Reels / TikTok) → Run workflow** na `main`:
+  - Selecionar 3 a 4 cortes de maior impacto do episódio no formato `1,3|TÍTULO TOPO;12|TÍTULO 2;...`.
+  - Velocidade padrão `+8%` (ritmo mais ágil para feed vertical).
+- **Saída automática em Artifacts (`shorts-<episodio_id>`):**
+  - Arquivos `*-9x16.mp4` (`1080×1920`, papel creme `#F4EFE6`, título no topo, aquarela com Ken Burns no centro, legendas grandes em zona segura e rodapé do canal) + `.srt`.
+- **Distribuição limpa:** subir o `.mp4` limpo diretamente em cada rede (YouTube Shorts, Instagram Reels, TikTok e Facebook Reels) — **nunca** repostar com marca d'água de outra plataforma.
 
-* **Resolução de saída (longo):** `1920x1080`, `30 fps`, codec `libx264`, `-pix_fmt yuv420p`, `-crf 18`, áudio `aac 192k`.
+### Etapa 5 — Pacote de Publicação & YouTube Studio
+- **Capa (Teste A/B):** aplicar texto grande (3 a 4 palavras, alto contraste) sobre `thumb_A` e `thumb_B` e ativar *Testar e comparar* no YouTube Studio.
+- **Descrição:** resumo de 2 linhas + timestamps copiados de `<episodio_id>-capitulos.txt` + lista de fontes oficiais + aviso de conteúdo ilustrativo/IA.
+- **Configurações obrigatórias no YouTube Studio:**
+  - Marcar uso de conteúdo alterado/sintético (política do YouTube).
+  - Ativar **dublagem automática** (PT → EN / ES).
+  - Fixar comentário com pergunta binária para estimular debate.
+  - Em todos os Shorts do episódio: vincular o vídeo longo no campo **Vídeo relacionado**.
 
-* **Movimento Ken Burns contínuo (alternar por cena para nunca parecer slide parado):**
+### Etapa 6 — Auditoria Pós-Publicação (24h–48h)
+- **CTR < 5% em 24h:** trocar título para o Título B e verificar vencedor do teste A/B de thumbnail.
+- **Retenção aos 30s < 55%:** encurtar gancho no próximo roteiro.
+- **Vídeo acelerou acima de 20k–50k views:** priorizar episódio sequência no mesmo subtema em até 24h.
 
-  * Cenas ímpares (zoom-in suave):
+---
 
-    ```
-    scale=3840:-1,zoompan=z='min(zoom+0.0005,1.08)':d=30*D:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=30
-    
-    ```
-
-  * Cenas pares (zoom-out suave ou pan horizontal lento):
-
-    ```
-    scale=3840:-1,zoompan=z='if(lte(zoom,1.0),1.08,max(1.001,zoom-0.0005))':d=30*D:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=30
-    
-    ```
-
-* **Transições entre cenas:** `xfade=transition=fade:duration=0.35`.
-
-* **Áudio:** normalizar narração para `-14 LUFS` (`loudnorm=I=-14:TP=-1.5:LRA=11`); se usar trilha ambiente instrumental, manter em `-28 dB` a `-32 dB` abaixo da voz.
-
-## 6. Checklist de validação antes da entrega
-
-* \[ \] Título tem menos de 62 caracteres?
-
-* \[ \] Gancho entrega tensão nos primeiros 5 segundos sem saudação?
-
-* \[ \] Loop aberto no Segmento 1 é fechado de verdade no final (sem repetição precoce)?
-
-* \[ \] Todas as imagens seguem o Prompt Visual Mestre sem texto borrado e sem repetição?
-
-* \[ \] Áudio está sincronizado com cada cena e sem cortes bruscos?
-
-* \[ \] Descrição contém capítulos (`00:00`), fontes reais e aviso de conteúdo ilustrativo/IA?
-
-* \[ \] Short de funil está pronto com dublagem automática planejada e link para o vídeo longo?
-
-* \[ \] Arquivos pesados (`.mp4`, `.wav`, `.mp3`) estão bloqueados no `.gitignore`?
-
-## 7. Regras pós-publicação (24h a 48h)
-
-* **CTR < 5% em 24h:** trocar imediatamente para a Thumbnail B e Título alternativo.
-
-* **Retenção aos 30s < 55%:** anotar no log do episódio para encurtar o gancho no próximo roteiro.
-
-* **Passou de 20k–50k views rápido:** priorizar sequência direta no mesmo subtema em até 24h.
+## 4. Checklist Obrigatório Antes de Publicar (Zero Erro)
+- [ ] Título principal e alternativo têm menos de 62 caracteres?
+- [ ] Gancho entrega tensão nos primeiros 5 segundos sem saudação?
+- [ ] Todos os fatos, números e regras de segurança foram verificados (incluindo revisão do PR)?
+- [ ] Todas as cenas (`seg_01`..`seg_NN`) seguem o mesmo personagem/estilo, sem texto borrado e sem repetição?
+- [ ] Vídeo longo 1080p foi conferido (áudio, sincronia, transições e capítulos)?
+- [ ] 3 a 4 cortes verticais 9:16 gerados sem marca d'água e com legenda legível fora dos botões da UI?
+- [ ] Dublagem automática e campo *Vídeo relacionado* (nos Shorts) configurados no YouTube Studio?
