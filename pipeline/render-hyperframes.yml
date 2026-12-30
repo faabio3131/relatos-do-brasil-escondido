@@ -1,0 +1,129 @@
+name: Renderizar Vídeo Animado (HyperFrames + Edge TTS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      roteiro:
+        description: "Arquivo de roteiro na raiz (ex: 06-conta-de-luz-verao-roteiro-final.md)"
+        required: true
+        default: "06-conta-de-luz-verao-roteiro-final.md"
+        type: string
+      episodio:
+        description: "ID do episodio (ex: ep06-conta-de-luz)"
+        required: true
+        default: "ep06-conta-de-luz"
+        type: string
+      formato:
+        description: "Formato do video (9x16 para Shorts/Reels/TikTok ou 16x9 para YouTube Longo)"
+        required: true
+        default: "9x16"
+        type: choice
+        options:
+          - "9x16"
+          - "16x9"
+      segmentos:
+        description: "Segmentos para renderizar (ex: '1,2' para teste rapido ~40s, '1-4' ou 'all' para completo)"
+        required: true
+        default: "1,2"
+        type: string
+      tema:
+        description: "Paleta visual animada"
+        required: true
+        default: "editorial-dark"
+        type: choice
+        options:
+          - "editorial-dark"
+          - "aquarela-pro"
+          - "investigativo"
+      voz_tts:
+        description: "Voz Edge TTS gratuita"
+        required: true
+        default: "pt-BR-AntonioNeural"
+        type: string
+      velocidade:
+        description: "Velocidade da narracao (ex: +6% para Reels/Shorts, +4% para longo)"
+        required: true
+        default: "+6%"
+        type: string
+      qualidade:
+        description: "Qualidade do render HyperFrames (draft = rapido, looks = padrao pro, delivery = maxima)"
+        required: true
+        default: "looks"
+        type: choice
+        options:
+          - "draft"
+          - "looks"
+          - "delivery"
+
+jobs:
+  render-hyperframes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22 (requisito HyperFrames)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias (FFmpeg, Edge TTS, HyperFrames e GSAP local)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-inter fonts-dejavu-core
+          pip install --no-cache-dir edge-tts
+          npm install -g hyperframes
+          curl -fsSL https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js -o /tmp/gsap.min.js
+
+      - name: Diagnostico HyperFrames
+        run: |
+          HYPERFRAMES_SKIP_SKILLS=1 npx hyperframes doctor --json || true
+
+      - name: Gerar projeto animado HyperFrames + narracao + legendas cineticas
+        run: |
+          PROJECT_DIR="pipeline/producao/${{ inputs.episodio }}/hyperframes_${{ inputs.formato }}"
+          python3 pipeline/gerar_video_hyperframes.py \
+            --roteiro "${{ inputs.roteiro }}" \
+            --episodio "${{ inputs.episodio }}" \
+            --formato "${{ inputs.formato }}" \
+            --segmentos "${{ inputs.segmentos }}" \
+            --tema "${{ inputs.tema }}" \
+            --voz "${{ inputs.voz_tts }}" \
+            --velocidade "${{ inputs.velocidade }}" \
+            --gsap-path "/tmp/gsap.min.js" \
+            --output-dir "$PROJECT_DIR"
+
+      - name: Validar composicao HyperFrames (lint)
+        run: |
+          PROJECT_DIR="pipeline/producao/${{ inputs.episodio }}/hyperframes_${{ inputs.formato }}"
+          HYPERFRAMES_SKIP_SKILLS=1 npx hyperframes lint "$PROJECT_DIR" || true
+
+      - name: Renderizar MP4 em movimento (HyperFrames + FFmpeg)
+        run: |
+          PROJECT_DIR="pipeline/producao/${{ inputs.episodio }}/hyperframes_${{ inputs.formato }}"
+          OUT_DIR="pipeline/producao/${{ inputs.episodio }}/output_hyperframes"
+          mkdir -p "$OUT_DIR"
+          OUT_MP4="$OUT_DIR/${{ inputs.episodio }}-${{ inputs.formato }}-motion.mp4"
+          HYPERFRAMES_SKIP_SKILLS=1 npx hyperframes render "$PROJECT_DIR" \
+            --quality "${{ inputs.qualidade }}" \
+            --fps 30 \
+            --no-browser-gpu \
+            --browser-timeout 180 \
+            --output "$OUT_MP4"
+          cp "$PROJECT_DIR/${{ inputs.episodio }}.srt" "$OUT_DIR/"
+          cp "$PROJECT_DIR/${{ inputs.episodio }}-capitulos.txt" "$OUT_DIR/"
+          ls -lh "$OUT_DIR"
+
+      - name: Publicar artifact com MP4, SRT e Capitulos
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyperframes-${{ inputs.episodio }}-${{ inputs.formato }}
+          path: pipeline/producao/${{ inputs.episodio }}/output_hyperframes/
+          retention-days: 14
