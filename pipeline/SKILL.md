@@ -10,12 +10,13 @@ Este documento é a **fonte única de verdade** para qualquer agente (Gemini, Mu
 ---
 
 ## 1. Princípios Invioláveis
-1. **Zero API paga de vídeo por segundo:** nunca usar geradores de vídeo por segundo (Muse Video 2 ou similares). Todo movimento é determinístico via código (**FFmpeg Ken Burns**) no GitHub Actions (custo de renderização R$ 0).
-2. **Identidade visual 100% unificada por episódio:** nunca misturar estilos, personagens diferentes ou fotos de banco de imagem no mesmo vídeo. Todas as cenas de um episódio usam o mesmo **Prompt Visual Mestre** e a cena `seg_01` como referência visual.
+1. **Zero API paga de vídeo por segundo:** nunca usar geradores de vídeo por segundo (Muse Video 2 ou similares). Render determinístico no GitHub Actions (custo R$ 0). Clipes curtos já gerados no plano do Fábio (Gemini/Vids, sem custo por segundo) entram como fundo em vídeo no padrão 20+10+10 (ver item 7).
+2. **Identidade visual unificada por episódio:** nunca misturar estilos/personagens sem intenção. Episódio ilustrado usa o mesmo **Prompt Visual Mestre** com `seg_01` de referência. **Exceção lugar real (aprovada 31/12/2026):** lugar/história real pode usar fotos reais licenciadas como fundo `seg_NN` + Caramelo/anotações HQ por cima, com créditos e declaração de IA para recriações.
 3. **Zero texto borrado em imagem:** 100% das ilustrações (`seg_01..seg_NN`) e bases de capa (`thumb_A`, `thumb_B`) devem sair **sem texto, sem números e sem marcas d'água**. Títulos e legendas são aplicados por código (FFmpeg) ou editor com fonte limpa.
 4. **Fatos reais e segurança verificada:** citar apenas dados e fontes verificáveis (INMET, OMS, ONS, ANEEL, INPE, Fiocruz, Sabesp, SGB). Revisar sempre orientações de saúde/segurança (ex.: nunca orientar mexer em tomadas durante tempestade de raios).
 5. **Governança Git:** nunca fazer push direto na `main`. Toda entrega entra por branch dedicada (`feat/...` ou `fix/...`) + Pull Request revisado. Arquivos pesados (`.mp4`, `.mp3`, `.wav`) e `.env` permanecem bloqueados no `.gitignore`.
 6. **Aprovação humana obrigatória:** nenhuma publicação no YouTube ou redes sociais acontece sem aprovação explícita do Fábio.
+7. **Padrão de clipes 20+10+10 (regra 31/12/2026):** todo longo tem abertura em vídeo de 20s (2 clipes de 10s) + clipe de meio de 10s + encerramento em vídeo de 10s, imagens sincronizadas com a fala. Convenção: `pipeline/producao/<episodio>/clipes/{abertura-1,abertura-2,meio,encerramento}.mp4` + `clipes.json` declarando janela (`inicio_seg`, ou `segmento`+`offset_seg`, ou `fim: true`). O motor HyperFrames usa `<video>` como fundo nos beats da janela, com legenda/Caramelo por cima; clipe ausente = fallback imagem com aviso, nunca substituto silencioso apresentado como padrão. Cortes verticais sincronizados por segmentos inteiros (40–60s), nunca cortes curtos sem sincronia.
 
 ---
 
@@ -37,6 +38,7 @@ pipeline/
         thumb_A.jpg                             # Arte-base Thumbnail A (16:9, sem texto, espaço negativo p/ título)
         thumb_B.jpg                             # Arte-base Thumbnail B (16:9, sem texto, contraste A/B)
       seo.md                                    # Títulos A/B (<62 chars), descrição c/ capítulos e fontes, tags, comentário fixado
+      clipes/                                   # abertura-1/2, meio, encerramento (.mp4 10s) + clipes.json (padrao 20+10+10)
       output/                                   # Gerado apenas no Actions (ignorado no .gitignore)
       shorts/                                   # Gerado apenas no Actions (ignorado no .gitignore)
 .github/workflows/

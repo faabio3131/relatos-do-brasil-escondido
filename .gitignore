@@ -1,5 +1,7 @@
 # Mídias pesadas renderizadas (não versionar no Git)
 *.mp4
+# Excecao: clipes curtos de fundo do padrao 20+10+10 (poucos MB cada)
+!pipeline/producao/*/clipes/*.mp4
 *.mov
 *.mkv
 *.wav

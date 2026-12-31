@@ -38,3 +38,18 @@ Por limitação de permissão OAuth para criar arquivos direto em `.github/workf
    - `tema`: `editorial-dark` *(ou `aquarela-pro` / `investigativo`)*
    - `qualidade`: `draft` *(para preview rápido)* ou `looks` *(padrão final para publicação)*
 3. Ao terminar, baixe o artifact **`hyperframes-ep06-conta-de-luz-9x16`** contendo o `.mp4` pronto, o `.srt` e o `-capitulos.txt`.
+
+## Clipes de fundo em vídeo (padrão 20+10+10)
+
+Coloque em `pipeline/producao/<episodio>/clipes/` os arquivos `abertura-1.mp4`, `abertura-2.mp4`, `meio.mp4`, `encerramento.mp4` e um `clipes.json`:
+
+```json
+{"clipes": [
+  {"arquivo": "abertura-1.mp4", "inicio_seg": 0, "duracao_seg": 10},
+  {"arquivo": "abertura-2.mp4", "inicio_seg": 10, "duracao_seg": 10},
+  {"arquivo": "meio.mp4", "segmento": 12, "offset_seg": 0, "duracao_seg": 10},
+  {"arquivo": "encerramento.mp4", "fim": true, "duracao_seg": 10}
+]}
+```
+
+Nos beats dentro da janela o fundo vira `<video>` sincronizado (seek pela timeline GSAP), com legenda cinética e Caramelo por cima. Fora da janela volta a imagem `seg_NN`. Clipe declarado e ausente gera aviso e fallback imagem — confira o log antes de chamar o render de padrão.
