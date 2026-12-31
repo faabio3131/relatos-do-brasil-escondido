@@ -1,0 +1,29 @@
+{
+  "clipes": [
+    {
+      "arquivo": "abertura-1.mp4",
+      "inicio_seg": 0,
+      "duracao_seg": 10,
+      "nota": "drone pedra/rio, luz dourada (Gemini, recriacao IA)"
+    },
+    {
+      "arquivo": "abertura-2.mp4",
+      "inicio_seg": 10,
+      "duracao_seg": 10,
+      "nota": "close simbolos (Gemini, recriacao IA)"
+    },
+    {
+      "arquivo": "meio.mp4",
+      "segmento": 12,
+      "offset_seg": 0,
+      "duracao_seg": 10,
+      "nota": "pesquisadores medindo simbolos (Gemini, recriacao IA)"
+    },
+    {
+      "arquivo": "encerramento.mp4",
+      "fim": true,
+      "duracao_seg": 10,
+      "nota": "por do sol no rio (Gemini, recriacao IA)"
+    }
+  ]
+}

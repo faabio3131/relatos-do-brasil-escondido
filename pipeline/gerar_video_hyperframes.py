@@ -64,6 +64,8 @@ class PatosmoBeat:
     show_bill_prop: bool
     kpi_raw: Optional[str] = None
     bg_rel_path: Optional[str] = None
+    clip_rel_path: Optional[str] = None
+    clip_offset: float = 0.0
 
 
 THEMES = {
@@ -439,6 +441,64 @@ def find_asset(search_dirs: List[Path], stem: str) -> Optional[Path]:
     return None
 
 
+def load_clipes(episodio_dir: Path, assets_dir: Path, segments: List[Segment], total_duration: float) -> List[dict]:
+    """Le pipeline/producao/<ep>/clipes/clipes.json e resolve janelas absolutas.
+
+    Formato: {"clipes": [{"arquivo": "abertura-1.mp4", "inicio_seg": 0, "duracao_seg": 10},
+                           {"arquivo": "meio.mp4", "segmento": 12, "offset_seg": 0, "duracao_seg": 10},
+                           {"arquivo": "encerramento.mp4", "fim": true, "duracao_seg": 10}]}
+    Clipe ausente no disco e ignorado com aviso (fallback imagem), nunca quebra o render.
+    """
+    clipes_dir = episodio_dir / "clipes"
+    manifest = clipes_dir / "clipes.json"
+    if not manifest.exists():
+        return []
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"AVISO: clipes.json invalido ({exc}); seguindo sem clipes.", file=sys.stderr)
+        return []
+    seg_by_index = {seg.index: seg for seg in segments}
+    windows: List[dict] = []
+    for item in data.get("clipes", []):
+        arquivo = str(item.get("arquivo", "")).strip()
+        if not arquivo:
+            continue
+        src = clipes_dir / arquivo
+        if not src.exists():
+            print(f"AVISO: clipe declarado nao encontrado, fallback imagem: {src}", file=sys.stderr)
+            continue
+        dur = float(item.get("duracao_seg", 10.0))
+        if item.get("fim"):
+            start = max(0.0, total_duration - dur)
+        elif "segmento" in item:
+            seg = seg_by_index.get(int(item["segmento"]))
+            if seg is None:
+                print(f"AVISO: clipe {arquivo} aponta segmento fora do render; ignorado.", file=sys.stderr)
+                continue
+            start = seg.start + float(item.get("offset_seg", 0.0))
+        else:
+            start = float(item.get("inicio_seg", 0.0))
+        dest = assets_dir / Path(arquivo).name
+        shutil.copy2(src, dest)
+        windows.append({"arquivo": arquivo, "rel": f"assets/{dest.name}", "start": start, "end": start + dur, "duracao": dur})
+        print(f"Clipe de fundo: {arquivo} janela {start:.2f}-{start + dur:.2f}s")
+    return windows
+
+
+def apply_clipes_to_beats(beats: List[PatosmoBeat], windows: List[dict]) -> int:
+    applied = 0
+    for b in beats:
+        mid = b.start + b.duration / 2.0
+        for w in windows:
+            if w["start"] <= mid < w["end"]:
+                b.clip_rel_path = w["rel"]
+                b.clip_offset = max(0.0, b.start - w["start"])
+                applied += 1
+                break
+    return applied
+
+
 def copy_patosmo_kit(assets_dir: Path, kit_dirs: List[Path]) -> Dict[str, str]:
     found: Dict[str, str] = {}
     for stem in (
@@ -513,7 +573,15 @@ def build_patosmo_html(
 
     for idx, b in enumerate(beats):
         bg_src = b.bg_rel_path or bg_default
-        bg_html = f'<img class="scene-bg-img" src="{bg_src}" alt="cenario" />' if bg_src else fallback_cartoon_bg_svg()
+        if b.clip_rel_path:
+            bg_html = (
+                f'<video class="scene-bg-video" src="{b.clip_rel_path}" muted playsinline preload="auto" '
+                f'data-clip-offset="{b.clip_offset:.3f}"></video>'
+            )
+        elif bg_src:
+            bg_html = f'<img class="scene-bg-img" src="{bg_src}" alt="cenario" />'
+        else:
+            bg_html = fallback_cartoon_bg_svg()
 
         pose_key = f"caramelo_{b.pose}"
         mascot_src = kit.get(pose_key) or kit.get("caramelo_explicando")
@@ -590,6 +658,7 @@ def build_patosmo_html(
             "duration": round(b.duration, 3),
             "annotation": b.annotation,
             "hasBill": bool(b.show_bill_prop and bill_src),
+            "clipOffset": round(b.clip_offset, 3) if b.clip_rel_path else None,
             "idx": idx,
         })
 
@@ -645,7 +714,7 @@ def build_patosmo_html(
     .beat-clip {{ position: absolute; inset: 0; z-index: 10; }}
     .beat-stage {{ position: relative; width: 100%; height: 100%; overflow: hidden; }}
     .bg-wrap {{ position: absolute; inset: 0; z-index: 1; }}
-    .scene-bg-img, .bg-svg {{
+    .scene-bg-img, .scene-bg-video, .bg-svg {{
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -941,6 +1010,11 @@ def main() -> int:
             seg, prev_pose, beat_counter, kit.get("cenario_sala_verao"), target_beat_sec=args.beat_segundos
         )
         all_beats.extend(seg_beats)
+
+    clip_windows = load_clipes(Path("pipeline/producao") / args.episodio, assets_dir, segments, total_duration)
+    if clip_windows:
+        n_clip_beats = apply_clipes_to_beats(all_beats, clip_windows)
+        print(f"Clipes aplicados: {len(clip_windows)} janela(s), {n_clip_beats} beat(s) com <video> de fundo.")
 
     max_words = 3 if args.formato == "9x16" else 5
     caption_groups = build_caption_groups(segments, max_words=max_words)
