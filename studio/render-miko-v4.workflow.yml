@@ -1,0 +1,65 @@
+name: Renderizar Episódio — Motor Miko V4 (1080p R$ 0)
+
+on:
+  workflow_dispatch:
+    inputs:
+      json_path:
+        description: "Caminho do JSON de produção (ex.: pipeline/producao/10-depressao-challenger/producao.json)"
+        required: true
+        type: string
+      assets_dir:
+        description: "Pasta com cenas 16:9 e poses RGBA (ex.: pipeline/producao/10-depressao-challenger/imagens)"
+        required: true
+        type: string
+      preview_35s:
+        description: "Renderizar apenas prévia de 35s para aprovação visual?"
+        required: false
+        default: true
+        type: boolean
+      sem_legenda_queimada:
+        description: "Gerar vídeo limpo sem legenda queimada (padrão global multi-idioma)?"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  render-miko-v4:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositório
+        uses: actions/checkout@v4
+
+      - name: Instalar FFmpeg e Chromium headless
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg chromium-browser || sudo apt-get install -y ffmpeg chromium
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependências do Motor Miko V4
+        run: pip install -r studio/requirements.txt
+
+      - name: Renderizar vídeo 1080p
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.preview_35s }}" = "true" ]; then FLAGS="$FLAGS --preview-35s"; fi
+          if [ "${{ inputs.sem_legenda_queimada }}" = "true" ]; then FLAGS="$FLAGS --sem-legenda-queimada"; fi
+          python3 studio/motor_miko_v4.py \
+            --json "${{ inputs.json_path }}" \
+            --assets-dir "${{ inputs.assets_dir }}" \
+            --out-dir "output_render" \
+            --profile "studio/channel_profile.json" \
+            $FLAGS
+
+      - name: Publicar artifact (MP4 + SRT + Capítulos)
+        uses: actions/upload-artifact@v4
+        with:
+          name: miko-v4-render-${{ github.run_number }}
+          path: |
+            output_render/*.mp4
+            output_render/*.srt
+            output_render/capitulos_youtube.txt
+          retention-days: 14
