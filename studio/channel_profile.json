@@ -1,0 +1,11 @@
+{
+  "canal": "@RelatosDoBrasilEscondido",
+  "nome": "Relatos do Brasil Escondido",
+  "protagonista": "Caramelo",
+  "tts_voice": "pt-BR-AntonioNeural",
+  "fps": 24,
+  "legenda_inicio_segundos": 32.0,
+  "accent_color": "#ea580c",
+  "bg_color": "#111827",
+  "idiomas_multilingues": ["pt-BR", "en-US", "es"]
+}
