@@ -2,6 +2,14 @@
 """
 Motor Miko V4 — Studio 2D Híbrido de Alta Retenção (Custo R$ 0)
 Canais suportados: @DilemaReal2D, @KetVersoOficial, @RelatosDoBrasilEscondido
+
+Arquitetura:
+- Narração neural gratuita via Edge TTS com WordBoundary timestamps (_words.json)
+- Geração automática de capitulos_youtube.txt (começando em 00:00) e legendas.srt
+- Mixagem automática de voz + trilha de suspense suave + SFX cravados nos cortes
+- Render 1080p via HTML5 + SVG + Chromium CDP + FFmpeg (parallax, partículas,
+  personagem transparente com respiração, overlays SVG animados e cortes rápidos)
+- Suporte híbrido a clipes MP4 reais (abertura/clímax) e modo --preview-35s
 """
 
 import argparse
@@ -12,6 +20,7 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 import time
 import urllib.request
 import wave
@@ -106,11 +115,12 @@ def prepare_audio_and_timings(
     audio_override_dir: Path | None,
     preview_limit: float | None,
 ) -> tuple[list[dict], Path, float]:
+    """Gera ou reutiliza áudios por capítulo, concatena e calcula timestamps exatos."""
     audio_dir = work_dir / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)
 
     perfil = spec.get("perfil_estudio", {})
-    voice = perfil.get("tts_voice", "pt-BR-AntonioNeural")
+    voice = perfil.get("tts_voice", "pt-BR-FabioNeural")
     legenda_inicio = float(perfil.get("legenda_inicio_segundos", 32.0))
 
     chapters_out = []
@@ -128,7 +138,19 @@ def prepare_audio_and_timings(
             for ext in (".wav", ".mp3"):
                 cand = audio_override_dir / f"cap_{cap_num:02d}{ext}"
                 if cand.is_file():
-                    run_cmd(["ffmpeg", "-y", "-i", str(cand), "-ar", "48000", "-ac", "1", str(wav_path)])
+                    run_cmd(
+                        [
+                            "ffmpeg",
+                            "-y",
+                            "-i",
+                            str(cand),
+                            "-ar",
+                            "48000",
+                            "-ac",
+                            "1",
+                            str(wav_path),
+                        ]
+                    )
                     reused = True
                     break
 
@@ -139,7 +161,19 @@ def prepare_audio_and_timings(
                     cap.get("narracao", "").strip(), voice, rate, mp3_path, words_path
                 )
             )
-            run_cmd(["ffmpeg", "-y", "-i", str(mp3_path), "-ar", "48000", "-ac", "1", str(wav_path)])
+            run_cmd(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-i",
+                    str(mp3_path),
+                    "-ar",
+                    "48000",
+                    "-ac",
+                    "1",
+                    str(wav_path),
+                ]
+            )
 
         dur = get_audio_duration(wav_path)
         words = []
@@ -171,17 +205,36 @@ def prepare_audio_and_timings(
             break
 
     concat_txt = audio_dir / "concat.txt"
-    concat_txt.write_text("\n".join(f"file '{p.resolve()}'" for p in wav_list) + "\n", encoding="utf-8")
+    concat_txt.write_text(
+        "\n".join(f"file '{p.resolve()}'" for p in wav_list) + "\n", encoding="utf-8"
+    )
     narr_full = audio_dir / "narracao_completa.wav"
     run_cmd(
-        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-ar", "48000", "-ac", "1", str(narr_full)]
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(concat_txt),
+            "-ar",
+            "48000",
+            "-ac",
+            "1",
+            str(narr_full),
+        ]
     )
 
     total_dur = min(cursor, preview_limit) if preview_limit else cursor
     return chapters_out, narr_full, total_dur
 
 
-def export_chapters_and_srt(chapters: list[dict], out_dir: Path, legenda_inicio: float) -> tuple[Path, Path]:
+def export_chapters_and_srt(
+    chapters: list[dict], out_dir: Path, legenda_inicio: float
+) -> tuple[Path, Path]:
+    """Salva capitulos_youtube.txt (00:00...) e legendas.srt sincronizadas."""
     cap_lines = [f"{format_mmss(c['start_sec'])} {c['titulo']}" for c in chapters]
     cap_path = out_dir / "capitulos_youtube.txt"
     cap_path.write_text("\n".join(cap_lines) + "\n", encoding="utf-8")
@@ -199,19 +252,27 @@ def export_chapters_and_srt(chapters: list[dict], out_dir: Path, legenda_inicio:
                 if len(chunk) >= 6 or w["text"].endswith((".", "!", "?", ":")):
                     t0 = chunk[0]["start"]
                     t1 = max(t0 + 0.35, chunk[-1]["end"])
-                    srt_blocks.append(f"{srt_idx}\n{format_srt_time(t0)} --> {format_srt_time(t1)}\n{' '.join(x['text'] for x in chunk)}\n")
+                    text = " ".join(x["text"] for x in chunk)
+                    srt_blocks.append(
+                        f"{srt_idx}\n{format_srt_time(t0)} --> {format_srt_time(t1)}\n{text}\n"
+                    )
                     srt_idx += 1
                     chunk = []
             if chunk:
                 t0 = chunk[0]["start"]
                 t1 = max(t0 + 0.35, chunk[-1]["end"])
-                srt_blocks.append(f"{srt_idx}\n{format_srt_time(t0)} --> {format_srt_time(t1)}\n{' '.join(x['text'] for x in chunk)}\n")
+                text = " ".join(x["text"] for x in chunk)
+                srt_blocks.append(
+                    f"{srt_idx}\n{format_srt_time(t0)} --> {format_srt_time(t1)}\n{text}\n"
+                )
                 srt_idx += 1
         else:
             t0 = max(c["start_sec"], legenda_inicio)
             t1 = c["end_sec"]
             if t1 > t0 + 0.2:
-                srt_blocks.append(f"{srt_idx}\n{format_srt_time(t0)} --> {format_srt_time(t1)}\n{c.get('narracao', '').strip()}\n")
+                srt_blocks.append(
+                    f"{srt_idx}\n{format_srt_time(t0)} --> {format_srt_time(t1)}\n{c.get('narracao', '').strip()}\n"
+                )
                 srt_idx += 1
 
     srt_path = out_dir / "legendas.srt"
@@ -219,7 +280,10 @@ def export_chapters_and_srt(chapters: list[dict], out_dir: Path, legenda_inicio:
     return cap_path, srt_path
 
 
-def synth_sfx_and_mix(narr_wav: Path, chapters: list[dict], duration: float, out_wav: Path) -> None:
+def synth_sfx_and_mix(
+    narr_wav: Path, chapters: list[dict], duration: float, out_wav: Path
+) -> None:
+    """Mixa narração + cama sonora suave com ducking + SFX cravados nos cortes."""
     with wave.open(str(narr_wav), "rb") as w:
         sr = w.getframerate()
         raw = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
@@ -261,7 +325,8 @@ def synth_sfx_and_mix(narr_wav: Path, chapters: list[dict], duration: float, out
         if i0 < 0 or i0 + n_s > total_samples:
             return
         t = np.linspace(0.0, dur, n_s, endpoint=False)
-        mix[i0 : i0 + n_s] += np.sin(2 * np.pi * freq * t) * np.exp(-t * 11.0) * amp
+        sig = np.sin(2 * np.pi * freq * t) * np.exp(-t * 11.0)
+        mix[i0 : i0 + n_s] += sig * amp
 
     def add_impact(t0: float, amp: float = 0.28) -> None:
         i0 = int(t0 * sr)
@@ -270,7 +335,8 @@ def synth_sfx_and_mix(narr_wav: Path, chapters: list[dict], duration: float, out
         if i0 < 0 or i0 + n_s > total_samples:
             return
         t = np.linspace(0.0, dur, n_s, endpoint=False)
-        mix[i0 : i0 + n_s] += np.sin(2 * np.pi * (130 * np.exp(-t * 13.0)) * t) * np.exp(-t * 14.0) * amp
+        thud = np.sin(2 * np.pi * (130 * np.exp(-t * 13.0)) * t) * np.exp(-t * 14.0)
+        mix[i0 : i0 + n_s] += thud * amp
 
     for c in chapters:
         t0 = c["start_sec"]
@@ -282,6 +348,7 @@ def synth_sfx_and_mix(narr_wav: Path, chapters: list[dict], duration: float, out
         elif sfx == "ping":
             add_ping(t0 + 0.15)
         elif c["start_sec"] < 32.0:
+            # Cortes rápidos da abertura com pings sutis a cada 3s
             t_mark = t0 + 3.0
             while t_mark < min(c["end_sec"], 32.0):
                 add_whoosh(t_mark - 0.06, dur=0.16, amp=0.09)
@@ -319,22 +386,25 @@ def build_stage_html(
     burn_subtitles: bool,
     html_path: Path,
 ) -> None:
-    accent = profile.get("accent_color", "#ea580c")
-    bg_fallback = profile.get("bg_color", "#111827")
+    """Gera o palco HTML5/SVG 1920x1080 com window.renderFrame(t)."""
+    accent = profile.get("accent_color", "#f59e0b")
+    bg_fallback = profile.get("bg_color", "#0b1120")
 
-    timeline = [
-        {
-            "capitulo": c["capitulo"],
-            "start": round(c["start_sec"], 4),
-            "end": round(c["end_sec"], 4),
-            "bg": resolve_asset_uri(assets_dir, c.get("asset_fundo")),
-            "sprite": resolve_asset_uri(assets_dir, c.get("ket_ou_protagonista_sprite")),
-            "overlay_value": c.get("overlay_value", ""),
-            "legenda_ativa": bool(c.get("legenda_ativa", False)),
-            "words": c.get("words", []),
-        }
-        for c in chapters
-    ]
+    timeline = []
+    for c in chapters:
+        timeline.append(
+            {
+                "capitulo": c["capitulo"],
+                "start": round(c["start_sec"], 4),
+                "end": round(c["end_sec"], 4),
+                "bg": resolve_asset_uri(assets_dir, c.get("asset_fundo")),
+                "sprite": resolve_asset_uri(assets_dir, c.get("ket_ou_protagonista_sprite")),
+                "overlay": c.get("overlay_svg", ""),
+                "overlay_value": c.get("overlay_value", ""),
+                "legenda_ativa": bool(c.get("legenda_ativa", False)),
+                "words": c.get("words", []),
+            }
+        )
 
     payload_json = json.dumps(
         {
@@ -355,7 +425,7 @@ def build_stage_html(
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{ width: 1920px; height: 1080px; overflow: hidden; background: {bg_fallback}; font-family: 'Segoe UI', Arial, sans-serif; }}
   #stage {{ position: relative; width: 1920px; height: 1080px; overflow: hidden; background: {bg_fallback}; }}
-  #bg-layer {{ position: absolute; inset: -60px; background-size: cover; background-position: center; will-change: transform; }}
+  #bg-layer {{ position: absolute; inset: -60px; background-size: cover; background-position: center; will-change: transform, filter; }}
   #vignette {{ position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(0,0,0,0.06) 45%, rgba(0,0,0,0.68) 100%); pointer-events: none; }}
   #particles {{ position: absolute; inset: 0; pointer-events: none; }}
   #sprite {{ position: absolute; bottom: -16px; right: 70px; height: 780px; max-width: 780px; object-fit: contain; filter: drop-shadow(0 18px 28px rgba(0,0,0,0.55)); display: none; transform-origin: bottom center; }}
@@ -386,6 +456,7 @@ const subBar = document.getElementById('subtitle-bar');
 const subPill = document.getElementById('subtitle-pill');
 const particlesSvg = document.getElementById('particles');
 
+// Partículas determinísticas para profundidade atmosférica
 const DOTS = Array.from({{length: 26}}, (_, i) => ({{
   x: (i * 197 + 83) % 1920,
   y: (i * 131 + 41) % 1080,
@@ -424,6 +495,10 @@ let lastSprite = '';
 window.renderFrame = (t) => {{
   const seg = CFG.timeline.find(s => t >= s.start && t < s.end) || CFG.timeline[CFG.timeline.length - 1];
   const localT = Math.max(0, t - seg.start);
+  const segDur = Math.max(0.1, seg.end - seg.start);
+  const p = Math.min(1, localT / segDur);
+
+  // Cortes rápidos de enquadramento (2.5s nos primeiros 32s; 5s no corpo)
   const beatDur = t < 32.0 ? 2.6 : 5.0;
   const beatIdx = Math.floor(localT / beatDur);
   const beatP = (localT % beatDur) / beatDur;
@@ -444,6 +519,7 @@ window.renderFrame = (t) => {{
   }}
   bgEl.style.transform = `translate3d(${{tx.toFixed(1)}}px, ${{ty.toFixed(1)}}px, 0) scale(${{scale.toFixed(4)}})`;
 
+  // Partículas
   DOTS.forEach((d, idx) => {{
     const cx = ((d.x + d.vx * t) % 1920 + 1920) % 1920;
     const cy = ((d.y + d.vy * t) % 1080 + 1080) % 1080;
@@ -452,6 +528,7 @@ window.renderFrame = (t) => {{
     el.setAttribute('cy', cy.toFixed(1));
   }});
 
+  // Sprite transparente com respiração + entrada suave
   if (seg.sprite) {{
     if (seg.sprite !== lastSprite) {{
       spriteEl.src = seg.sprite;
@@ -467,6 +544,7 @@ window.renderFrame = (t) => {{
     spriteEl.style.display = 'none';
   }}
 
+  // Overlay SVG/HUD universal (apenas números/símbolos)
   if (seg.overlay_value) {{
     hudEl.style.display = 'flex';
     hudVal.textContent = seg.overlay_value;
@@ -475,11 +553,13 @@ window.renderFrame = (t) => {{
     hudEl.style.display = 'none';
   }}
 
+  // Legendas queimadas (sempre desligadas antes de legenda_inicio)
   if (CFG.burn_subtitles && t >= CFG.legenda_inicio && seg.legenda_ativa && seg.words && seg.words.length) {{
     const activeIdx = seg.words.findIndex(w => t >= w.start && t <= w.end + 0.15);
     if (activeIdx >= 0) {{
       const winStart = Math.floor(activeIdx / 5) * 5;
-      subPill.textContent = seg.words.slice(winStart, winStart + 5).map(w => w.text).join(' ');
+      const chunk = seg.words.slice(winStart, winStart + 5).map(w => w.text).join(' ');
+      subPill.textContent = chunk;
       subBar.style.display = 'block';
     }} else {{
       subBar.style.display = 'none';
@@ -495,7 +575,9 @@ window.renderFrame = (t) => {{
     html_path.write_text(html, encoding="utf-8")
 
 
-async def capture_frames_cdp(html_path: Path, frames_dir: Path, fps: int, duration: float) -> None:
+async def capture_frames_cdp(
+    html_path: Path, frames_dir: Path, fps: int, duration: float
+) -> None:
     if websockets is None:
         raise RuntimeError("Biblioteca 'websockets' não instalada. Rode: pip install websockets")
 
@@ -568,6 +650,59 @@ async def capture_frames_cdp(html_path: Path, frames_dir: Path, fps: int, durati
             proc.kill()
 
 
+
+def resolve_clip_path(assets_dir: Path, rel_name: str | None) -> Path | None:
+    if not rel_name:
+        return None
+    direct = assets_dir / rel_name
+    if direct.is_file():
+        return direct.resolve()
+    base = Path(rel_name).name
+    for match in assets_dir.rglob(base):
+        if match.is_file():
+            return match.resolve()
+    return None
+
+
+def stitch_veo_clips(base_mp4: Path, mixed_wav: Path, chapters: list[dict], assets_dir: Path, fps: int, out_mp4: Path) -> None:
+    """Costura clipes Veo MP4 reais sobre os capítulos que possuem clip_mp4 presente."""
+    active_clips = []
+    for c in chapters:
+        cp = resolve_clip_path(assets_dir, c.get("clip_mp4"))
+        if cp:
+            active_clips.append((cp, float(c["start_sec"]), float(c["end_sec"])))
+
+    if not active_clips:
+        if base_mp4 != out_mp4:
+            shutil.move(str(base_mp4), str(out_mp4))
+        return
+
+    cmd = ["ffmpeg", "-y", "-i", str(base_mp4), "-i", str(mixed_wav)]
+    filter_parts = []
+    prev_label = "[0:v]"
+    for idx, (clip_path, t0, t1) in enumerate(active_clips, start=2):
+        cmd.extend(["-stream_loop", "-1", "-i", str(clip_path)])
+        scaled = f"[vclip{idx}]"
+        out_label = f"[vout{idx}]"
+        filter_parts.append(
+            f"[{idx}:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps={fps},setpts=PTS-STARTPTS+{t0:.3f}/TB{scaled}"
+        )
+        filter_parts.append(
+            f"{prev_label}{scaled}overlay=0:0:shortest=0:enable='between(t,{t0:.3f},{t1:.3f})'{out_label}"
+        )
+        prev_label = out_label
+
+    cmd.extend([
+        "-filter_complex", ";".join(filter_parts),
+        "-map", prev_label,
+        "-map", "1:a",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "medium", "-crf", "19",
+        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
+        str(out_mp4),
+    ])
+    run_cmd(cmd)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Motor Miko V4 — Render 2D Híbrido 1080p (R$ 0)")
     parser.add_argument("--json", required=True, help="Caminho do arquivo epXX_producao.json")
@@ -622,6 +757,7 @@ def main() -> None:
     asyncio.run(capture_frames_cdp(html_path, frames_dir, args.fps, total_dur))
 
     suffix = "_preview35s" if args.preview_35s else "_1080p"
+    base_mp4 = work_dir / f"{spec_path.stem}{suffix}_2d_base.mp4"
     out_mp4 = out_dir / f"{spec_path.stem}{suffix}.mp4"
     run_cmd(
         [
@@ -648,9 +784,10 @@ def main() -> None:
             "-shortest",
             "-movflags",
             "+faststart",
-            str(out_mp4),
+            str(base_mp4),
         ]
     )
+    stitch_veo_clips(base_mp4, mixed_wav, chapters, assets_dir, args.fps, out_mp4)
     print(f"[OK] Vídeo: {out_mp4}")
     print(f"[OK] Capítulos: {cap_path}")
     print(f"[OK] Legendas: {srt_path}")
