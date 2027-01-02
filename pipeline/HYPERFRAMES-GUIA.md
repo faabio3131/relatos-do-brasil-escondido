@@ -52,4 +52,4 @@ Coloque em `pipeline/producao/<episodio>/clipes/` os arquivos `abertura-1.mp4`, 
 ]}
 ```
 
-Nos beats dentro da janela o fundo vira `<video>` sincronizado (seek pela timeline GSAP), com legenda cinética e Caramelo por cima. Fora da janela volta a imagem `seg_NN`. Clipe declarado e ausente gera aviso e fallback imagem — confira o log antes de chamar o render de padrão.
+Nos beats dentro da janela o fundo vira `<video>` filho direto da raiz da composição, com `data-start`/`data-duration`/`data-media-start` próprios (track 1, entre fundo e overlay do Caramelo/legenda). `<video>` aninhado dentro de beat/wrapper NÃO é registrado pelo HyperFrames e renderiza preto — foi o bug da Pedra em 01/01/2027. Fora da janela volta a imagem `seg_NN` (que também fica embaixo do clipe como fallback, com poster). Clipe declarado ausente ou mais curto que a janela falha o build alto. O artifact inclui cópia leve 854x480 e frames de prova (5s, 15s, meio, fim-5s) para conferir as janelas sem baixar o master.
