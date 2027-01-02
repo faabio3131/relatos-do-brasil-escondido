@@ -3,11 +3,12 @@
 Gerador automático de cortes verticais 9:16 (1080x1920) para YouTube Shorts, Reels e TikTok.
 Reaproveita o mesmo roteiro (`*-roteiro-final.md`) e as ilustrações em aquarela (`seg_01..seg_NN`)
 do vídeo longo, montando cada corte com:
-  - Fundo papel creme editorial (#F4EFE6)
-  - Título chamativo no topo (quebra automática de linha)
-  - Ilustração em aquarela no centro com Ken Burns suave (sem cortar personagens)
-  - Legendas grandes queimadas na tela (posicionadas acima da UI de Shorts/Reels/TikTok)
-  - Rodapé discreto apontando para o vídeo completo no canal
+  - Imagem cheia na vertical 1080x1920 (crop/preenchimento, Ken Burns suave), sem fundo creme
+  - Faixa preta superior com gancho/título em branco grande (padrão das capas)
+  - Faixa vermelha inferior com segundo gancho quando o spec traz 'TITULO//SEGUNDO GANCHO'
+  - Legendas sincronizadas menores no terço inferior, sobre faixa translúcida,
+    sem cobrir o centro da imagem e acima da UI de Shorts/Reels/TikTok
+  - Rodapé discreto do canal na zona segura (quando não há segundo gancho)
 
 Uso:
   python3 pipeline/cortar_shorts.py \
@@ -46,6 +47,7 @@ class DefinicaoCorte:
     segmentos: list[int]
     titulo_topo: str
     slug: str
+    titulo_base: str = ""
 
 
 def extrair_segmentos(caminho_md: Path) -> dict[int, Segmento]:
@@ -82,6 +84,12 @@ def gerar_slug(texto: str) -> str:
     return limpo[:36] or "corte"
 
 
+def limpar_texto_tela(texto: str) -> str:
+    """Remove emoji/glifos sem fonte na tela (viravam '□' no render)."""
+    texto = re.sub(r"[^\w\sÀ-ÖØ-öø-ÿ°.,!?%:\-–—/]", "", texto, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", texto).strip()
+
+
 def parsear_cortes(spec: str) -> list[DefinicaoCorte]:
     """
     Formato: '1,3|TITULO 1;12|TITULO 2;17,18|TITULO 3'
@@ -98,13 +106,17 @@ def parsear_cortes(spec: str) -> list[DefinicaoCorte]:
         nums = [int(x.strip()) for x in nums_str.split(",") if x.strip().isdigit()]
         if not nums:
             raise ValueError(f"Definição de corte inválida: '{bloco}'")
-        titulo_limpo = titulo.strip()
+        titulo_limpo = limpar_texto_tela(titulo.strip())
+        titulo_base = ""
+        if "//" in titulo_limpo:
+            titulo_limpo, titulo_base = [t.strip() for t in titulo_limpo.split("//", 1)]
         cortes.append(
             DefinicaoCorte(
                 indice=idx,
                 segmentos=nums,
                 titulo_topo=titulo_limpo,
                 slug=gerar_slug(titulo_limpo),
+                titulo_base=titulo_base,
             )
         )
     if not cortes:
@@ -214,14 +226,14 @@ def renderizar_segmento_vertical(
     indice_paridade: int,
     pausa_final: float = 0.20,
     fps: int = 30,
+    titulo_base: str = "",
 ) -> float:
     """
     Renderiza 1 segmento vertical 1080x1920:
-      - Fundo creme editorial (#F4EFE6)
-      - Faixa superior com título em destaque (até 2 linhas)
-      - Ilustração central 1000x680 com Ken Burns suave
-      - Legendas grandes queimadas abaixo da ilustração (acima da barra inferior de Shorts/Reels)
-      - Rodapé discreto do canal
+      - Imagem cheia na vertical (crop 1080x1920, Ken Burns suave), sem espaço morto
+      - Faixa preta superior com gancho em branco grande (capa no 1º frame)
+      - Faixa vermelha inferior com segundo gancho, se houver; senão rodapé discreto
+      - Legendas menores no terço inferior sobre faixa translúcida, acima da UI
     """
     duracao_total = duracao + pausa_final
     total_frames = max(1, int(round(duracao_total * fps)))
@@ -231,32 +243,44 @@ def renderizar_segmento_vertical(
     else:
         zoom_expr = f"1.08-0.08*(on/{total_frames})"
 
-    linhas_titulo = textwrap.wrap(titulo_topo.upper(), width=22)[:2]
-    titulo_formatado = "\n".join(linhas_titulo)
-    titulo_esc = escapar_drawtext(titulo_formatado)
+    linhas_titulo = textwrap.wrap(limpar_texto_tela(titulo_topo).upper(), width=18)[:3]
+    titulo_esc = escapar_drawtext("\n".join(linhas_titulo))
+    altura_topo = 110 + 92 * len(linhas_titulo)
     rodape_esc = escapar_drawtext("Vídeo completo no canal • Relatos do Brasil Escondido")
     srt_esc = escapar_caminho_ffmpeg(srt_seg)
 
     estilo_ass = (
-        "FontName=DejaVu Sans,FontSize=20,Bold=1,"
-        "PrimaryColour=&H00231F1B,OutlineColour=&H00F4EFE6,BackColour=&H00000000,"
-        "BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginL=60,MarginR=60,MarginV=125"
+        "FontName=DejaVu Sans,FontSize=11,Bold=1,"
+        "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BackColour=&H90000000,"
+        "BorderStyle=3,Outline=1,Shadow=0,Alignment=2,MarginL=70,MarginR=70,MarginV=50"
     )
 
+    faixa_base = ""
+    if titulo_base:
+        linhas_base = textwrap.wrap(limpar_texto_tela(titulo_base).upper(), width=20)[:2]
+        base_esc = escapar_drawtext("\n".join(linhas_base))
+        altura_base = 70 + 80 * len(linhas_base)
+        faixa_base = (
+            f"drawbox=x=0:y={1920-altura_base}:w=1080:h={altura_base}:color=#C40000@1:t=fill,"
+            f"drawtext=text='{base_esc}':fontcolor=white:fontsize=68:line_spacing=10:"
+            f"x=(w-text_w)/2:y={1920-altura_base+28},"
+        )
+    else:
+        faixa_base = (
+            f"drawtext=text='{rodape_esc}':fontcolor=white:fontsize=30:"
+            f"box=1:boxcolor=black@0.55:boxborderw=14:x=(w-text_w)/2:y=1760,"
+        )
+
     filtro_complexo = (
-        f"color=c=#F4EFE6:s=1080x1920:d={duracao_total:.3f}:r={fps}[bg];"
-        f"[0:v]scale=2000:1125:force_original_aspect_ratio=increase,"
-        f"crop=2000:1125,"
+        f"[0:v]scale=2160:3840:force_original_aspect_ratio=increase,"
+        f"crop=2160:3840,"
         f"zoompan=z='{zoom_expr}':d={total_frames}:"
-        f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1000x680:fps={fps},"
-        f"pad=1016:696:8:8:color=#C96A3B[art];"
-        f"[bg][art]overlay=(W-w)/2:430[composed];"
-        f"[composed]"
-        f"drawbox=x=60:y=150:w=960:h=210:color=#C96A3B@0.12:t=fill,"
-        f"drawtext=text='{titulo_esc}':fontcolor=#231F1B:fontsize=54:"
-        f"line_spacing=14:x=(w-text_w)/2:y=185,"
-        f"drawtext=text='{rodape_esc}':fontcolor=#6E6256:fontsize=28:"
-        f"x=(w-text_w)/2:y=1690,"
+        f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps}[full];"
+        f"[full]"
+        f"drawbox=x=0:y=0:w=1080:h={altura_topo}:color=black@1:t=fill,"
+        f"drawtext=text='{titulo_esc}':fontcolor=white:fontsize=76:line_spacing=12:"
+        f"x=(w-text_w)/2:y=48,"
+        f"{faixa_base}"
         f"subtitles='{srt_esc}':force_style='{estilo_ass}',"
         f"fade=t=in:st=0:d=0.20,fade=t=out:st={max(0.0, duracao_total - 0.20):.3f}:d=0.20,"
         f"format=yuv420p[vout]"
@@ -376,6 +400,7 @@ async def executar(args: argparse.Namespace) -> None:
                     audio_mp3=audio_mp3,
                     srt_seg=srt_seg,
                     titulo_topo=corte.titulo_topo,
+                    titulo_base=corte.titulo_base,
                     destino_mp4=clipe_mp4,
                     duracao=dur_audio,
                     indice_paridade=ordem,
