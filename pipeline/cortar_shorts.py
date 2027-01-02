@@ -210,6 +210,18 @@ def escapar_drawtext(texto: str) -> str:
     )
 
 
+def drawtexts_linhas(linhas: list[str], fontsize: int, y_inicial: int, passo: int) -> str:
+    """Um drawtext por linha: newline literal dentro de text='...' vira '□' no FFmpeg."""
+    partes = []
+    for i, linha in enumerate(linhas):
+        esc = escapar_drawtext(linha)
+        partes.append(
+            f"drawtext=text='{esc}':fontcolor=white:fontsize={fontsize}:"
+            f"x=(w-text_w)/2:y={y_inicial + i * passo}"
+        )
+    return ",".join(partes) + ("," if partes else "")
+
+
 def escapar_caminho_ffmpeg(caminho: Path) -> str:
     """Escapa caminho para uso no filtro subtitles= do FFmpeg."""
     s = caminho.resolve().as_posix()
@@ -244,7 +256,7 @@ def renderizar_segmento_vertical(
         zoom_expr = f"1.08-0.08*(on/{total_frames})"
 
     linhas_titulo = textwrap.wrap(limpar_texto_tela(titulo_topo).upper(), width=18)[:3]
-    titulo_esc = escapar_drawtext("\n".join(linhas_titulo))
+    titulo_draw = drawtexts_linhas(linhas_titulo, fontsize=76, y_inicial=48, passo=88)
     altura_topo = 110 + 92 * len(linhas_titulo)
     rodape_esc = escapar_drawtext("Vídeo completo no canal • Relatos do Brasil Escondido")
     srt_esc = escapar_caminho_ffmpeg(srt_seg)
@@ -258,12 +270,12 @@ def renderizar_segmento_vertical(
     faixa_base = ""
     if titulo_base:
         linhas_base = textwrap.wrap(limpar_texto_tela(titulo_base).upper(), width=20)[:2]
-        base_esc = escapar_drawtext("\n".join(linhas_base))
         altura_base = 70 + 80 * len(linhas_base)
         faixa_base = (
             f"drawbox=x=0:y={1920-altura_base}:w=1080:h={altura_base}:color=#C40000@1:t=fill,"
-            f"drawtext=text='{base_esc}':fontcolor=white:fontsize=68:line_spacing=10:"
-            f"x=(w-text_w)/2:y={1920-altura_base+28},"
+            + drawtexts_linhas(
+                linhas_base, fontsize=68, y_inicial=1920 - altura_base + 28, passo=78
+            )
         )
     else:
         faixa_base = (
@@ -278,8 +290,7 @@ def renderizar_segmento_vertical(
         f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps}[full];"
         f"[full]"
         f"drawbox=x=0:y=0:w=1080:h={altura_topo}:color=black@1:t=fill,"
-        f"drawtext=text='{titulo_esc}':fontcolor=white:fontsize=76:line_spacing=12:"
-        f"x=(w-text_w)/2:y=48,"
+        f"{titulo_draw}"
         f"{faixa_base}"
         f"subtitles='{srt_esc}':force_style='{estilo_ass}',"
         f"fade=t=in:st=0:d=0.20,fade=t=out:st={max(0.0, duracao_total - 0.20):.3f}:d=0.20,"
