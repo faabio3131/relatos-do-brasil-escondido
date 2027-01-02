@@ -441,13 +441,25 @@ def find_asset(search_dirs: List[Path], stem: str) -> Optional[Path]:
     return None
 
 
-def load_clipes(episodio_dir: Path, assets_dir: Path, segments: List[Segment], total_duration: float) -> List[dict]:
+def probe_media_duration(path: Path) -> float:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        raise SystemExit(f"ERRO: ffprobe nao leu duracao de {path}: {out.stderr.strip()}")
+
+
+def load_clipes(episodio_dir: Path, assets_dir: Path, segments: List[Segment], total_duration: float, partial: bool = False) -> List[dict]:
     """Le pipeline/producao/<ep>/clipes/clipes.json e resolve janelas absolutas.
 
     Formato: {"clipes": [{"arquivo": "abertura-1.mp4", "inicio_seg": 0, "duracao_seg": 10},
                            {"arquivo": "meio.mp4", "segmento": 12, "offset_seg": 0, "duracao_seg": 10},
                            {"arquivo": "encerramento.mp4", "fim": true, "duracao_seg": 10}]}
-    Clipe ausente no disco e ignorado com aviso (fallback imagem), nunca quebra o render.
+    Clipe declarado e ausente/curto FALHA ALTO (SystemExit): janela preta
+    silenciosa ja custou um render inteiro. Sem clipes.json = sem clipes.
     """
     clipes_dir = episodio_dir / "clipes"
     manifest = clipes_dir / "clipes.json"
@@ -456,8 +468,7 @@ def load_clipes(episodio_dir: Path, assets_dir: Path, segments: List[Segment], t
     try:
         data = json.loads(manifest.read_text(encoding="utf-8"))
     except Exception as exc:
-        print(f"AVISO: clipes.json invalido ({exc}); seguindo sem clipes.", file=sys.stderr)
-        return []
+        raise SystemExit(f"ERRO: clipes.json invalido ({manifest}): {exc}")
     seg_by_index = {seg.index: seg for seg in segments}
     windows: List[dict] = []
     for item in data.get("clipes", []):
@@ -465,20 +476,25 @@ def load_clipes(episodio_dir: Path, assets_dir: Path, segments: List[Segment], t
         if not arquivo:
             continue
         src = clipes_dir / arquivo
-        if not src.exists():
-            print(f"AVISO: clipe declarado nao encontrado, fallback imagem: {src}", file=sys.stderr)
-            continue
+        if not src.exists() or src.stat().st_size == 0:
+            raise SystemExit(f"ERRO: clipe declarado nao encontrado/vazio: {src}")
         dur = float(item.get("duracao_seg", 10.0))
         if item.get("fim"):
             start = max(0.0, total_duration - dur)
         elif "segmento" in item:
             seg = seg_by_index.get(int(item["segmento"]))
             if seg is None:
-                print(f"AVISO: clipe {arquivo} aponta segmento fora do render; ignorado.", file=sys.stderr)
-                continue
+                if partial:  # teste com --segmentos: janela fora do recorte
+                    print(f"AVISO: clipe {arquivo} fora do recorte de segmentos; pulado no teste.", file=sys.stderr)
+                    continue
+                raise SystemExit(f"ERRO: clipe {arquivo} aponta segmento {item['segmento']} fora do render")
             start = seg.start + float(item.get("offset_seg", 0.0))
         else:
             start = float(item.get("inicio_seg", 0.0))
+        real_dur = probe_media_duration(src)
+        if real_dur < dur - 0.05:
+            raise SystemExit(
+                f"ERRO: clipe {arquivo} tem {real_dur:.2f}s < janela de {dur:.2f}s")
         dest = assets_dir / Path(arquivo).name
         shutil.copy2(src, dest)
         windows.append({"arquivo": arquivo, "rel": f"assets/{dest.name}", "start": start, "end": start + dur, "duracao": dur})
@@ -560,6 +576,7 @@ def build_patosmo_html(
     theme_name: str,
     canal_nome: str,
     use_local_gsap: bool,
+    clip_windows: Optional[List[dict]] = None,
 ) -> str:
     t = THEMES[theme_name]
     is_vertical = height > width
@@ -573,12 +590,7 @@ def build_patosmo_html(
 
     for idx, b in enumerate(beats):
         bg_src = b.bg_rel_path or bg_default
-        if b.clip_rel_path:
-            bg_html = (
-                f'<video class="scene-bg-video" src="{b.clip_rel_path}" muted playsinline preload="auto" '
-                f'data-clip-offset="{b.clip_offset:.3f}"></video>'
-            )
-        elif bg_src:
+        if bg_src:
             bg_html = f'<img class="scene-bg-img" src="{bg_src}" alt="cenario" />'
         else:
             bg_html = fallback_cartoon_bg_svg()
@@ -637,9 +649,13 @@ def build_patosmo_html(
 
         beats_html.append(
             f"""
-    <div id="{b.beat_id}" class="clip beat-clip" data-start="{b.start:.3f}" data-duration="{b.duration:.3f}" data-track-index="1">
+    <div id="{b.beat_id}" class="clip beat-clip" data-start="{b.start:.3f}" data-duration="{b.duration:.3f}" data-track-index="0">
       <div class="beat-stage">
         <div class="bg-wrap">{bg_html}</div>
+      </div>
+    </div>
+    <div id="{b.beat_id}-overlay" class="clip beat-overlay" data-start="{b.start:.3f}" data-duration="{b.duration:.3f}" data-track-index="2">
+      <div class="beat-stage">
         {ann_svg}
         {prop_html}
         <div class="hq-layer">
@@ -661,6 +677,24 @@ def build_patosmo_html(
             "clipOffset": round(b.clip_offset, 3) if b.clip_rel_path else None,
             "idx": idx,
         })
+
+    # Clipes: filhos DIRETOS da raiz, com timing proprio. <video> aninhado
+    # dentro de beat/wrapper nao e registrado pelo HyperFrames: nunca e
+    # buscado/decodificado e renderiza PRETO (bug Pedra 01/01/2027).
+    videos_html_parts: List[str] = []
+    for vi, w in enumerate(clip_windows or []):
+        poster = ""
+        for b in beats:
+            if w["start"] <= b.start + b.duration / 2.0 < w["end"] and b.bg_rel_path:
+                poster = f' poster="{b.bg_rel_path}"'
+                break
+        videos_html_parts.append(
+            f'    <video id="clipe-{vi + 1}" class="scene-bg-video" src="{w["rel"]}"{poster} '
+            f'muted playsinline preload="auto" data-start="{w["start"]:.3f}" '
+            f'data-duration="{w["duracao"]:.3f}" data-media-start="0" '
+            f'data-track-index="1" data-volume="0" '
+            f'onerror="this.style.display=\'none\'"></video>'
+        )
 
     captions_html_parts: List[str] = []
     captions_meta = []
@@ -712,6 +746,8 @@ def build_patosmo_html(
       background: {t['bg']};
     }}
     .beat-clip {{ position: absolute; inset: 0; z-index: 10; }}
+    .beat-overlay {{ position: absolute; inset: 0; z-index: 20; }}
+    .scene-bg-video {{ position: absolute; inset: 0; z-index: 15; }}
     .beat-stage {{ position: relative; width: 100%; height: 100%; overflow: hidden; }}
     .bg-wrap {{ position: absolute; inset: 0; z-index: 1; }}
     .scene-bg-img, .scene-bg-video, .bg-svg {{
@@ -821,12 +857,13 @@ def build_patosmo_html(
        data-fps="{fps}">
 
 {''.join(beats_html)}
+{chr(10).join(videos_html_parts)}
 
-    <div id="captions-host" class="clip captions-layer" data-start="0" data-duration="{total_duration:.3f}" data-track-index="2" data-track-kind="captions">
+    <div id="captions-host" class="clip captions-layer" data-start="0" data-duration="{total_duration:.3f}" data-track-index="3" data-track-kind="captions">
 {''.join(captions_html_parts)}
     </div>
 
-    <audio id="narracao" class="clip" data-start="0" data-duration="{total_duration:.3f}" data-track-index="3" src="assets/narracao.mp3"></audio>
+    <audio id="narracao" class="clip" data-start="0" data-duration="{total_duration:.3f}" data-track-index="4" src="assets/narracao.mp3"></audio>
   </div>
 
   <script>
@@ -845,30 +882,30 @@ def build_patosmo_html(
       const bgEnd = b.idx % 2 === 0 ? 1.045 : 1.0;
       tl.fromTo(s + " .scene-bg-img, " + s + " .bg-svg", {{ scale: bgStart }}, {{ scale: bgEnd, duration: dur, ease: "none" }}, t0);
 
-      tl.fromTo(s + " .mascot-wrap", {{ y: 26, scale: 0.94 }}, {{ y: 0, scale: 1.0, duration: 0.28, ease: "back.out(1.8)" }}, t0);
-      tl.to(s + " .mascot-wrap", {{ scaleY: 1.022, y: -4, duration: Math.max(0.4, dur - 0.28), ease: "sine.inOut" }}, t0 + 0.28);
+      tl.fromTo(s + "-overlay .mascot-wrap", {{ y: 26, scale: 0.94 }}, {{ y: 0, scale: 1.0, duration: 0.28, ease: "back.out(1.8)" }}, t0);
+      tl.to(s + "-overlay .mascot-wrap", {{ scaleY: 1.022, y: -4, duration: Math.max(0.4, dur - 0.28), ease: "sine.inOut" }}, t0 + 0.28);
 
-      tl.fromTo(s + " .hq-pill-1", {{ scale: 0, opacity: 0, rotation: -4 }}, {{ scale: 1, opacity: 1, rotation: -1.5, duration: 0.32, ease: "back.out(2.1)" }}, t0 + 0.14);
-      tl.fromTo(s + " .hq-pill-2", {{ scale: 0, opacity: 0, rotation: 5 }}, {{ scale: 1, opacity: 1, rotation: 2, duration: 0.32, ease: "back.out(2.1)" }}, t0 + Math.min(0.85, dur * 0.35));
+      tl.fromTo(s + "-overlay .hq-pill-1", {{ scale: 0, opacity: 0, rotation: -4 }}, {{ scale: 1, opacity: 1, rotation: -1.5, duration: 0.32, ease: "back.out(2.1)" }}, t0 + 0.14);
+      tl.fromTo(s + "-overlay .hq-pill-2", {{ scale: 0, opacity: 0, rotation: 5 }}, {{ scale: 1, opacity: 1, rotation: 2, duration: 0.32, ease: "back.out(2.1)" }}, t0 + Math.min(0.85, dur * 0.35));
 
       if (b.hasBill) {{
-        tl.fromTo(s + " .prop-bill", {{ y: 120, scale: 0.4, rotation: -18, opacity: 0 }}, {{ y: 0, scale: 1, rotation: -4, opacity: 1, duration: 0.45, ease: "back.out(1.7)" }}, t0 + 0.12);
-        tl.to(s + " .prop-bill", {{ y: -14, rotation: 3, duration: Math.max(0.4, dur - 0.57), ease: "sine.inOut" }}, t0 + 0.57);
+        tl.fromTo(s + "-overlay .prop-bill", {{ y: 120, scale: 0.4, rotation: -18, opacity: 0 }}, {{ y: 0, scale: 1, rotation: -4, opacity: 1, duration: 0.45, ease: "back.out(1.7)" }}, t0 + 0.12);
+        tl.to(s + "-overlay .prop-bill", {{ y: -14, rotation: 3, duration: Math.max(0.4, dur - 0.57), ease: "sine.inOut" }}, t0 + 0.57);
       }}
 
       if (b.annotation === "circle_ac") {{
-        tl.to(s + " .red-circle", {{ strokeDashoffset: 0, duration: 0.65, ease: "power2.out" }}, t0 + 0.2);
-        tl.to(s + " .red-arrow", {{ strokeDashoffset: 0, duration: 0.45, ease: "power2.out" }}, t0 + 0.55);
-        tl.fromTo(s + " .red-arrow-head", {{ opacity: 0, scale: 0.4 }}, {{ opacity: 1, scale: 1, duration: 0.18 }}, t0 + 0.92);
+        tl.to(s + "-overlay .red-circle", {{ strokeDashoffset: 0, duration: 0.65, ease: "power2.out" }}, t0 + 0.2);
+        tl.to(s + "-overlay .red-arrow", {{ strokeDashoffset: 0, duration: 0.45, ease: "power2.out" }}, t0 + 0.55);
+        tl.fromTo(s + "-overlay .red-arrow-head", {{ opacity: 0, scale: 0.4 }}, {{ opacity: 1, scale: 1, duration: 0.18 }}, t0 + 0.92);
       }} else if (b.annotation === "arrow_bill") {{
-        tl.to(s + " .red-arrow", {{ strokeDashoffset: 0, duration: 0.45, ease: "power2.out" }}, t0 + 0.35);
-        tl.fromTo(s + " .red-arrow-head", {{ opacity: 0, scale: 0.4 }}, {{ opacity: 1, scale: 1, duration: 0.18 }}, t0 + 0.72);
+        tl.to(s + "-overlay .red-arrow", {{ strokeDashoffset: 0, duration: 0.45, ease: "power2.out" }}, t0 + 0.35);
+        tl.fromTo(s + "-overlay .red-arrow-head", {{ opacity: 0, scale: 0.4 }}, {{ opacity: 1, scale: 1, duration: 0.18 }}, t0 + 0.72);
       }} else if (b.annotation === "numbered_dots") {{
-        tl.fromTo(s + " .num-dot", {{ scale: 0, opacity: 0, transformOrigin: "center center" }}, {{ scale: 1, opacity: 1, duration: 0.3, stagger: 0.22, ease: "back.out(2.2)" }}, t0 + 0.18);
+        tl.fromTo(s + "-overlay .num-dot", {{ scale: 0, opacity: 0, transformOrigin: "center center" }}, {{ scale: 1, opacity: 1, duration: 0.3, stagger: 0.22, ease: "back.out(2.2)" }}, t0 + 0.18);
       }} else if (b.annotation === "question_marks") {{
-        tl.fromTo(s + " .q-mark", {{ y: 24, opacity: 0, scale: 0.6 }}, {{ y: 0, opacity: 1, scale: 1, duration: 0.32, stagger: 0.16, ease: "back.out(2)" }}, t0 + 0.15);
+        tl.fromTo(s + "-overlay .q-mark", {{ y: 24, opacity: 0, scale: 0.6 }}, {{ y: 0, opacity: 1, scale: 1, duration: 0.32, stagger: 0.16, ease: "back.out(2)" }}, t0 + 0.15);
       }} else {{
-        tl.fromTo(s + " .spark", {{ scale: 0, opacity: 0, transformOrigin: "center center" }}, {{ scale: 1.15, opacity: 1, duration: 0.35, stagger: 0.2, ease: "back.out(2)" }}, t0 + 0.2);
+        tl.fromTo(s + "-overlay .spark", {{ scale: 0, opacity: 0, transformOrigin: "center center" }}, {{ scale: 1.15, opacity: 1, duration: 0.35, stagger: 0.2, ease: "back.out(2)" }}, t0 + 0.2);
       }}
     }});
 
@@ -1011,7 +1048,7 @@ def main() -> int:
         )
         all_beats.extend(seg_beats)
 
-    clip_windows = load_clipes(Path("pipeline/producao") / args.episodio, assets_dir, segments, total_duration)
+    clip_windows = load_clipes(Path("pipeline/producao") / args.episodio, assets_dir, segments, total_duration, partial=seg_filter is not None)
     if clip_windows:
         n_clip_beats = apply_clipes_to_beats(all_beats, clip_windows)
         print(f"Clipes aplicados: {len(clip_windows)} janela(s), {n_clip_beats} beat(s) com <video> de fundo.")
@@ -1031,6 +1068,7 @@ def main() -> int:
         theme_name=args.tema,
         canal_nome=args.canal,
         use_local_gsap=use_local_gsap,
+        clip_windows=clip_windows,
     )
     (base_out / "index.html").write_text(html_content, encoding="utf-8")
     export_srt_and_chapters(segments, caption_groups, base_out, args.episodio)
