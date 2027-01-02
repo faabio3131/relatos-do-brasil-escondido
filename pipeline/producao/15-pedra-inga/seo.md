@@ -97,7 +97,7 @@ pedra do ingá, itacoatiara do ingá, ingá paraíba, pedra do ingá mistério, 
 E você: calendário, mapa da água ou ritual? 👇
 
 ## Cortes verticais novos (sincronizados, segmentos inteiros)
-Spec render-shorts: `7,8|400 SÍMBOLOS NINGUÉM DECIFROU;23,24|QUASE DINAMITARAM A PEDRA;28,29|E SE O TESOURO FOSSE ÁGUA?`
+Spec render-shorts: `7,8|400 SÍMBOLOS NINGUÉM DECIFROU//NINGUÉM DECIFROU!;23,24|QUASE DINAMITARAM A PEDRA//POR OURO QUE NÃO EXISTIA!;28,29|E SE O TESOURO FOSSE ÁGUA?//TESOURO OU ÁGUA?`
 1. Segmentos 7+8 (~50s a +8%) — "400 símbolos numa pedra da Paraíba… e ninguém decifrou 😱 Relato completo no canal! #PedraDoInga #Paraiba #MisteriosDoBrasil"
 2. Segmentos 23+24 (~49s) — "Quase explodiram o maior mistério do sertão por ouro que não existia 💥 Relato completo no canal! #PedraDoInga #HistoriaDoBrasil"
 3. Segmentos 28+29 (~44s) — "E se o tesouro fosse água? 💧 Relato completo no canal! #Sertao #PedraDoInga #BrasilEscondido"

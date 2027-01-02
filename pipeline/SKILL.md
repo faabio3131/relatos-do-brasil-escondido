@@ -79,10 +79,10 @@ pipeline/
 
 ### Etapa 4 — Cortes Verticais 9:16 (Shorts, Reels, TikTok)
 - Rodar **Actions → Gerar Cortes Verticais 9:16 (Shorts / Reels / TikTok) → Run workflow** na `main`:
-  - Selecionar 3 a 4 cortes de maior impacto do episódio no formato `1,3|TÍTULO TOPO;12|TÍTULO 2;...`.
+  - Selecionar 3 a 4 cortes de maior impacto do episódio no formato `1,3|TÍTULO TOPO//SEGUNDO GANCHO;12|TÍTULO 2//GANCHO 2;...` (o `//` separa o gancho da faixa vermelha inferior; sem ele, entra rodapé discreto do canal). Sem emoji nos títulos: glifo sem fonte vira `□` no render e é removido pelo template.
   - Velocidade padrão `+8%` (ritmo mais ágil para feed vertical).
 - **Saída automática em Artifacts (`shorts-<episodio_id>`):**
-  - Arquivos `*-9x16.mp4` (`1080×1920`, papel creme `#F4EFE6`, título no topo, aquarela com Ken Burns no centro, legendas grandes em zona segura e rodapé do canal) + `.srt`.
+  - Arquivos `*-9x16.mp4` (`1080×1920`, imagem cheia na vertical com Ken Burns suave — sem fundo creme nem espaço morto —, faixa preta superior com gancho em branco grande, faixa vermelha inferior com segundo gancho, legendas sincronizadas menores no terço inferior sobre faixa translúcida acima da UI) + `.srt`. O 1º frame já é a capa do corte.
 - **Distribuição limpa:** subir o `.mp4` limpo diretamente em cada rede (YouTube Shorts, Instagram Reels, TikTok e Facebook Reels) — **nunca** repostar com marca d'água de outra plataforma.
 
 ### Etapa 5 — Pacote de Publicação & YouTube Studio
